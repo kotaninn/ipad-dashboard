@@ -30,14 +30,23 @@ CloudFront ──(OAC)──▶ S3 (非公開バケット / index.html)
 - 長時間つけっぱなしにするため、6時間ごとにページを自動で再読み込み
 - 古いiPadのSafariでも動くように、ビルド不要の素のHTML/JavaScriptで実装
 
-## デプロイ
+## インフラ（Terraform）
+
+AWSのリソースはすべて `infra/` の Terraform コードで管理しています。
+
+| リソース | 内容 |
+|---|---|
+| S3バケット | 東京リージョン。パブリックアクセスはすべてブロック |
+| CloudFront | HTTPSで配信。`PriceClass_200`（日本を含む地域のエッジのみ）でコストを抑制 |
+| OAC | CloudFrontからS3へのリクエストにSigV4で署名 |
+| バケットポリシー | このディストリビューションからの `s3:GetObject` だけを許可 |
+| index.html | `cache_control = max-age=300` で、キャッシュ削除なしでも5分以内に更新が反映される |
 
 ```bash
-# index.html をS3にアップロード
-aws s3 cp index.html s3://<バケット名>/index.html
-
-# CloudFrontのキャッシュを削除して即時反映
-aws cloudfront create-invalidation --distribution-id <ディストリビューションID> --paths "/*"
+cd infra
+terraform init
+terraform plan    # 変更内容を確認
+terraform apply   # 反映（index.html を変更した場合も再アップロードされる）
 ```
 
 天気を表示する場所は `index.html` 内の `LAT` / `LON` で変更できます。
@@ -48,6 +57,9 @@ aws cloudfront create-invalidation --distribution-id <ディストリビュー�
 バケットポリシー・OAC・暗号化設定をコンソールで順に確認しても原因がわからず、CloudShellからCLIで実際の状態を確認したところ、S3上のファイル名が `Index.html`（大文字）になっていた。
 S3のキーは大文字・小文字を区別し、さらにOAC構成では存在しないオブジェクトへのアクセスが 404 ではなく 403（AccessDenied）として返るため、権限の問題に見えていた。
 
+**コンソールでの手作業からTerraformへ移行**
+最初はコンソールで手作業で構築したが、設定ミス（ファイル名やリージョンの選択）に気づきにくかったため、Terraformで作り直した。`plan` で差分を確認してから反映できるようになり、構成がコードとして残るようになった。
+
 **為替APIの取得に失敗した**
 APIのURLが新しいドメインに移転しており、旧URLからのリダイレクトをブラウザがブロックしていた。新しいURLに変更して解決。
 
@@ -55,4 +67,5 @@ APIのURLが新しいドメインに移転しており、旧URLからのリダ�
 
 - [ ] Lambda + EventBridge で定期取得し、リアルタイムの為替・株価を表示（APIキーは SSM Parameter Store で管理）
 - [ ] Googleカレンダーの予定を表示
-- [ ] デプロイを GitHub Actions で自動化
+- [x] インフラを Terraform でコード化
+- [ ] デプロイを GitHub Actions で自動化（OIDCでアクセスキーを使わずに認証）
