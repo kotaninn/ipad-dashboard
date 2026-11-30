@@ -1,0 +1,6 @@
+# Terraform：stateファイルにはリソースの詳細が入るので、GitHubに上げない
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
