@@ -1,7 +1,7 @@
 variable "region" {
   description = "S3バケットを作るリージョン"
   type        = string
-  default     = "ap-northeast-1" # 東京
+  default     = "ap-southeast-2" # シドニー（大学アカウントのリージョン制限のため）
 }
 
 variable "bucket_name" {
